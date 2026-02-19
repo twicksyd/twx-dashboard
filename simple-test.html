@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Test for Delete Buyer Functionality</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: white;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .buyer {
+            background: #333;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        .delete-btn:hover {
+            background: #c82333;
+        }
+        
+        .test-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        
+        .test-btn:hover {
+            background: #218838;
+        }
+        
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        
+        .success {
+            background: #28a745;
+        }
+        
+        .error {
+            background: #dc3545;
+        }
+        
+        .loading {
+            background: #ffc107;
+            color: black;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Simple Test for Delete Buyer Functionality</h1>
+        
+        <div id="status" class="status loading">Loading buyers...</div>
+        
+        <div id="buyers-list"></div>
+        
+        <div class="test-controls">
+            <button class="test-btn" onclick="loadBuyers()">Load Buyers</button>
+            <button class="test-btn" onclick="testDelete()">Test Delete</button>
+            <button class="test-btn" onclick="clearStatus()">Clear Status</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { supabase } from './src/supabase.js';
+        
+        let buyers = [];
+        
+        async function loadBuyers() {
+            try {
+                const { data, error } = await supabase.from('buyers').select('*');
+                if (error) throw error;
+                
+                buyers = data;
+                displayBuyers();
+                updateStatus(`Loaded ${buyers.length} buyers`, 'success');
+            } catch (error) {
+                updateStatus(`Error loading buyers: ${error.message}`, 'error');
+                console.error(error);
+            }
+        }
+        
+        function displayBuyers() {
+            const container = document.getElementById('buyers-list');
+            
+            if (buyers.length === 0) {
+                container.innerHTML = '<p>No buyers found.</p>';
+                return;
+            }
+            
+            container.innerHTML = buyers.map(buyer => `
+                <div class="buyer">
+                    <span>${buyer.name} (${buyer.cards.length} cards)</span>
+                    <button class="delete-btn" onclick="deleteBuyer('${buyer.id}')">
+                        Delete
+                    </button>
+                </div>
+            `).join('');
+        }
+        
+        async function deleteBuyer(id) {
+            try {
+                updateStatus(`Deleting buyer with id: ${id}`, 'loading');
+                
+                const { error } = await supabase.from('buyers').delete().eq('id', id);
+                if (error) throw error;
+                
+                updateStatus('Buyer deleted successfully', 'success');
+                await loadBuyers(); // Reload buyers to confirm deletion
+            } catch (error) {
+                updateStatus(`Error deleting buyer: ${error.message}`, 'error');
+                console.error(error);
+            }
+        }
+        
+        async function testDelete() {
+            if (buyers.length === 0) {
+                updateStatus('No buyers to delete. Please load buyers first.', 'error');
+                return;
+            }
+            
+            const buyerToDelete = buyers[0];
+            await deleteBuyer(buyerToDelete.id);
+        }
+        
+        function updateStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+        
+        function clearStatus() {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = 'Ready';
+            statusDiv.className = 'status';
+        }
+        
+        // Load buyers on page load
+        window.addEventListener('DOMContentLoaded', loadBuyers);
+    </script>
+</body>
+</html>

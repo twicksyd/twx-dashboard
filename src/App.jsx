@@ -13,9 +13,25 @@ import {
   CartesianGrid
 } from "recharts"
 
+// Expose supabase to browser console for debugging
+if (typeof window !== 'undefined') {
+  window.supabase = supabase
+}
+
 function App() {
-  const [showIntro, setShowIntro] = useState(true)
-  const [buyers, setBuyers] = useState([])
+  const [showIntro, setShowIntro] = useState(false) // Skip intro for testing
+  const [buyers, setBuyers] = useState([
+    {
+      id: '1',
+      name: 'Test Buyer 1',
+      cards: []
+    },
+    {
+      id: '2',
+      name: 'Test Buyer 2',
+      cards: []
+    }
+  ])
   const [selectedBuyer, setSelectedBuyer] = useState(null)
   const [newBuyerName, setNewBuyerName] = useState("")
   const [newCardPrice, setNewCardPrice] = useState("")
@@ -28,6 +44,7 @@ function App() {
   useEffect(() => {
     // Initial data fetch with optimization
     const fetchBuyers = async () => {
+      console.log('Calling fetchBuyers...')
       const { data, error } = await supabase
         .from('buyers')
         .select('*')
@@ -35,9 +52,12 @@ function App() {
       
       if (error) {
         console.error('Error fetching buyers:', error)
+        alert('Error fetching buyers: ' + error.message)
         return
       }
       
+      console.log('Fetched buyers:', data)
+      console.log('Number of buyers:', data.length)
       setBuyers(data || [])
     }
 
@@ -183,17 +203,35 @@ Thanks for your support. God bless!`
   }
 
   const deleteBuyer = async (id) => {
+    console.log('Delete buyer function called with id:', id)
+    console.log('Current buyers in state:', buyers)
+    
+    // Update local state immediately for better UI feedback
+    setBuyers(prev => {
+      const newBuyers = prev.filter(b => b.id !== id)
+      console.log('Updated state after deletion:', newBuyers)
+      return newBuyers
+    })
+    
     const { error } = await supabase
       .from('buyers')
       .delete()
       .eq('id', id)
 
     if (error) {
-      console.error('Error deleting buyer:', error)
+      console.error('Error deleting buyer from database:', error)
+      alert('Failed to delete buyer: ' + error.message)
+      // Revert state if deletion fails
+      const { data } = await supabase.from('buyers').select('*')
+      setBuyers(data || [])
       return
     }
 
-    if (selectedBuyer?.id === id) setSelectedBuyer(null)
+    console.log('Buyer deleted successfully from database')
+    if (selectedBuyer?.id === id) {
+      console.log('Deleting selected buyer')
+      setSelectedBuyer(null)
+    }
   }
 
   const addCard = async () => {
@@ -388,7 +426,7 @@ Thanks for your support. God bless!`
     <motion.div
       animate={shake ? { x: [-12, 12, -8, 8, 0] } : {}}
       transition={{ duration: 0.3 }}
-      className="flex flex-col md:flex-row min-h-screen bg-black text-white relative overflow-x-hidden"
+      className="flex flex-col md:flex-row min-h-[100dvh] md:h-screen bg-black text-white relative overflow-x-hidden overflow-y-auto md:overflow-hidden"
     >
       {/* Extreme Aggressive Background Effects */}
       <motion.div
@@ -416,7 +454,7 @@ Thanks for your support. God bless!`
           opacity: [0.4, 0.7, 0.4]
         }}
         transition={{ duration: 25, repeat: Infinity }}
-        className="absolute w-[1200px] h-[1200px] bg-red-600/40 blur-[300px] rounded-full top-[-400px] left-[-400px]"
+        className="absolute w-[1200px] h-[1200px] bg-red-600/40 blur-[300px] rounded-full top-[-400px] left-[-400px] pointer-events-none"
       />
       
       <motion.div
@@ -427,7 +465,7 @@ Thanks for your support. God bless!`
           opacity: [0.3, 0.6, 0.3]
         }}
         transition={{ duration: 30, repeat: Infinity }}
-        className="absolute w-[1000px] h-[1000px] bg-red-800/30 blur-[250px] rounded-full bottom-[-300px] right-[-300px]"
+        className="absolute w-[1000px] h-[1000px] bg-red-800/30 blur-[250px] rounded-full bottom-[-300px] right-[-300px] pointer-events-none"
       />
 
       {/* SIDEBAR - Ultra Aggressive Design */}
@@ -435,14 +473,14 @@ Thanks for your support. God bless!`
         whileHover={!isTouchDevice ? { width: 280 } : {}}
         className="
         w-full md:w-20
-        h-auto
+        shrink-0
         backdrop-blur-2xl bg-zinc-900/95
         border-b md:border-r border-4 border-red-700/80
         p-3 md:p-4
         flex flex-col
-        relative z-10
+        relative z-50
         transition-all duration-300
-        overflow-visible md:overflow-hidden
+        overflow-visible
         shadow-[0_0_100px_rgba(255,0,0,0.3)]
       "
       >
@@ -450,14 +488,14 @@ Thanks for your support. God bless!`
         <motion.div
           animate={{ opacity: [0.4, 1, 0.4], height: ['95%', '100%', '95%'] }}
           transition={{ duration: 1.5, repeat: Infinity }}
-          className="absolute left-0 top-0 h-full w-[4px] bg-gradient-to-b from-red-500 via-red-700 to-red-500 shadow-[0_0_30px_rgba(255,0,0,0.9)]"
+          className="absolute left-0 top-0 h-full w-[4px] bg-gradient-to-b from-red-500 via-red-700 to-red-500 shadow-[0_0_30px_rgba(255,0,0,0.9)] pointer-events-none"
         />
 
         {/* Animated Background Texture */}
         <motion.div
           animate={{ y: [-20, 20, -20] }}
           transition={{ duration: 8, repeat: Infinity }}
-          className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(255,0,0,0.15),_transparent_70%)]"
+          className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(255,0,0,0.15),_transparent_70%)] pointer-events-none"
         />
 
         {/* LOGO - Extreme Aggressive Design */}
@@ -500,23 +538,23 @@ Thanks for your support. God bless!`
             flex flex-row md:flex-col
             gap-4
             flex-1
-            overflow-x-auto md:overflow-auto
-            overflow-y-hidden md:overflow-y-auto
+            overflow-x-auto md:overflow-y-auto
             pb-2
           "
         >
           {buyers.map(b => (
-            <motion.div
-              layout
+            <div
               key={b.id}
-              className={`relative flex items-center justify-between
+              onClick={() => setSelectedBuyer(b)}
+              className={`relative flex items-center
                 min-w-[150px] md:min-w-0
-                px-5 py-4
+                pl-4 pr-12 py-4
                 rounded-lg
                 border-3
                 backdrop-blur-md
                 transition-all duration-300
                 shadow-2xl
+                cursor-pointer
                 ${
                 selectedBuyer?.id === b.id
                   ? "border-red-500 bg-black shadow-[0_0_50px_rgba(255,0,0,1)]"
@@ -524,21 +562,24 @@ Thanks for your support. God bless!`
                     ? "border-zinc-800 hover:border-red-500 hover:shadow-[0_0_30px_rgba(255,0,0,0.7)]"
                     : "border-zinc-800"
               }`}
-              onClick={() => setSelectedBuyer(b)}
             >
-              <span className="text-left flex-1 font-bold text-xl">{b.name}</span>
+              <span className="text-left flex-1 font-bold text-xl truncate">
+                {b.name}
+              </span>
 
-              <Trash2
-                size={18}
-                className={`text-red-500 transition ${
-                  !isTouchDevice ? "cursor-pointer hover:scale-125" : ""
-                }`}
+              <button
+                type="button"
+                className="absolute top-2 right-2 p-2 bg-red-600 text-white rounded-lg hover:bg-red-700 active:bg-red-800 transition-colors"
                 onClick={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
+                  console.log('Delete button clicked for buyer:', b.id);
                   deleteBuyer(b.id);
                 }}
-              />
-            </motion.div>
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
           ))}
         </div>
 
@@ -568,7 +609,7 @@ Thanks for your support. God bless!`
       </motion.div>
 
       {/* MAIN - Ultra Aggressive Design */}
-      <div className="flex-1 p-4 md:p-10 relative z-10">
+      <div className="flex-1 min-h-0 p-4 md:p-10 relative z-10 overflow-y-auto">
         <AnimatePresence mode="wait">
           {!selectedBuyer ? (
             <motion.div
@@ -686,11 +727,11 @@ Thanks for your support. God bless!`
                 </motion.button>
               </div>
 
-              {/* TOTAL INVOICE + FOLLOW UP - Extreme Aggressive Design */}
-              {(() => {
-                const totalInvoice = selectedBuyer.cards
-                  .filter(c => !c.paid)
-                  .reduce((sum, c) => sum + c.price, 0)
+               {/* TOTAL INVOICE + FOLLOW UP - Extreme Aggressive Design */}
+               {(() => {
+                 const totalInvoice = selectedBuyer.cards
+                   .filter(c => !c.paid)
+                   .reduce((sum, c) => sum + c.price, 0)
 
                 return (
                   <div className="flex flex-wrap items-center gap-6 mb-10">
